@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luz: ayer, hoy y mañana</title>
+<style>
+  :root{
+    color-scheme:dark;
+    --plane:#0b0b0b; --surface-1:#191919; --surface-2:#222; --text-primary:#efefef; --text-secondary:#9c9c9c;
+    --grid:#303030; --axis:#474747; --border:rgba(255,255,255,.10);
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
+    --neg:#338ced; --pos:#eb6263;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--plane);color:var(--text-primary);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .wrap{max-width:1120px;margin:auto;padding:24px 20px 60px}
+  h1{font-size:28px;margin:0}
+  h2{font-size:18px;margin:0 0 2px}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:space-between}
+  .sub{color:var(--text-secondary);margin:2px 0 0;font-size:14px}
+  .tabs{display:flex;gap:6px;margin:18px 0 6px}
+  .tabs button,.btn{background:var(--surface-2);color:var(--text-secondary);border:1px solid var(--border);border-radius:9px;padding:7px 16px;font:inherit;cursor:pointer}
+  .tabs button[aria-pressed="true"]{color:var(--plane);background:var(--text-primary);border-color:var(--text-primary);font-weight:600}
+  .tabs button:disabled{opacity:.35;cursor:not-allowed}
+  .btn:hover,.tabs button:not(:disabled):hover{color:var(--text-primary)}
+  .btn[disabled]{opacity:.6;cursor:progress}
+  section{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:20px;margin:16px 0}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .tile{background:var(--surface-2);border-radius:10px;padding:10px 12px}
+  .tile .k{font-size:12px;color:var(--text-secondary)}
+  .tile .v{font-size:22px;font-weight:700;white-space:nowrap}
+  .tile .v small{font-size:12px;font-weight:400;color:var(--text-secondary)}
+  .tile .d{font-size:12px;color:var(--text-secondary)}
+  blockquote{margin:12px 0 0;padding:8px 12px;border-left:3px solid var(--axis);color:#d6d6d6;background:var(--surface-2);border-radius:0 8px 8px 0;font-size:14px}
+  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--text-secondary);margin:8px 0 4px}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .legend i.line{height:2px;border-radius:1px}
+  svg.chart{width:100%;height:auto;display:block;overflow:visible}
+  svg.chart text{fill:var(--text-secondary);font-size:12px;font-family:inherit}
+  svg.chart text.ink{fill:var(--text-primary)}
+  .note{font-size:13px;color:var(--text-secondary);margin:4px 0}
+  .src{font-size:12px;color:var(--text-secondary);margin-top:8px}
+  .src a,.sub a{color:var(--text-secondary)}
+  .empty{color:var(--text-secondary);background:var(--surface-2);border-radius:10px;padding:18px;text-align:center}
+  details{margin-top:8px}
+  summary{cursor:pointer;color:var(--text-secondary);font-size:13px}
+  table{border-collapse:collapse;font-size:13px;margin-top:8px;width:100%}
+  th,td{padding:4px 8px;border-bottom:1px solid var(--grid);text-align:left}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .inline-input{width:78px;background:var(--surface-2);color:var(--text-primary);border:1px solid var(--axis);border-radius:6px;padding:3px 6px;font:inherit}
+  .sup{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px 20px;margin-top:10px}
+  .sup label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary)}
+  .tip{position:fixed;pointer-events:none;z-index:10;background:#2a2a2a;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.4);display:none;max-width:300px}
+  .tip b{color:var(--text-primary)}
+  .tip .row{display:flex;justify-content:space-between;gap:14px}
+  .tip i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px}
+  .warn{color:#fbb315;font-size:13px}
+  #boxMapa svg{max-width:760px;margin:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Luz: ayer, hoy y mañana</h1>
+      <p class="sub" id="meta">Cargando…</p>
+    </div>
+    <button class="btn" id="refrescar" type="button">↻ Refrescar datos</button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <p class="warn" id="errores"></p>
+
+  <section>
+    <div class="tiles" id="tiles"></div>
+    <blockquote id="frase" hidden></blockquote>
+  </section>
+
+  <section>
+    <h2>Precio por hora: minorista y mayorista</h2>
+    <p class="note">Minorista = PVPC (tarifa regulada, con peajes y cargos). Mayorista = precio de la energía en el mercado diario. Ambos sin impuestos, en €/kWh.</p>
+    <div class="legend">
+      <span><i style="background:var(--s1)"></i>Minorista (PVPC), media de la hora</span>
+      <span><i class="line" style="background:var(--s2)"></i>Mayorista, cada 15 minutos</span>
+    </div>
+    <div id="boxPrecio"></div>
+    <details><summary>Ver tabla</summary><table id="tbPrecio"></table></details>
+    <p class="src" id="srcPrecio"></p>
+  </section>
+
+  <section>
+    <h2>Cada hora frente a <input class="inline-input" id="ref" type="number" step="0.01" min="0" value="0.11"> €/kWh</h2>
+    <p class="note">Precio minorista de cada hora menos la referencia. <b style="color:var(--neg)">Negativo (azul)</b>: esa hora sale más barata. <b style="color:var(--pos)">Positivo (rojo)</b>: más cara.</p>
+    <div id="boxDif"></div>
+    <details><summary>Ver tabla</summary><table id="tbDif"></table></details>
+  </section>
+
+  <section>
+    <h2>Generación por tecnología</h2>
+    <div class="legend" id="lgGen"></div>
+    <div id="boxGen"></div>
+    <details><summary>Ver tabla (cada hora)</summary><table id="tbGen"></table></details>
+    <p class="src">Fuente: REE, seguimiento de la demanda (<a href="https://demanda.ree.es" target="_blank" rel="noopener">demanda.ree.es</a>), península, medias de 15 minutos. En este servicio REE da la cogeneración junto con los residuos; el reparto del día (en los costes) sí los separa.</p>
+  </section>
+
+  <section>
+    <h2>Coste de producción por tecnología</h2>
+    <p class="note">Lo que cuesta producir 1 MWh en las centrales que ya existen: combustible, derechos de CO₂, operación y mantenimiento. No incluye amortizar la inversión. El gas y el CO₂ cambian cada día, así que el coste del gas y del carbón cambia; el resto es casi fijo. Son <b>estimaciones</b>: REE no publica costes.</p>
+    <div id="boxCoste"></div>
+    <details><summary>Ver tabla y desglose</summary><table id="tbCoste"></table></details>
+    <details id="supDet"><summary>Supuestos del cálculo (puedes cambiarlos)</summary>
+      <div class="sup" id="sup"></div>
+      <p class="src">Gas: <a href="https://www.mibgas.es/es/market-results" target="_blank" rel="noopener">MIBGAS</a> del día. CO₂: <a href="https://www.sendeco2.com/es/precios-co2" target="_blank" rel="noopener">SendeCO2</a>, último cierre disponible. Factores de emisión (t CO₂ por MWh térmico): gas 0,202, carbón 0,341, fuelóleo 0,279, gasóleo 0,267. Nuclear: coste medio de explotación con impuestos y tasas estimado por <a href="https://www.pwc.es/es/publicaciones/energia/assets/fiscalidad-parque-nuclear.pdf" target="_blank" rel="noopener">PwC</a> (66,9 €/MWh, media 2025-2035). El resto de valores (operación de renovables, biomasa, residuos, precios de carbón, fuelóleo y gasóleo, eficiencias) son estimaciones orientativas propias; ajústalas si tienes mejores datos. Las centrales de fuelóleo, gasóleo y motores están casi todas en Canarias, Baleares, Ceuta y Melilla.</p>
+      <button class="btn" id="supReset" type="button">Volver a los valores de partida</button>
+    </details>
+  </section>
+
+  <section>
+    <h2>Distribuidora eléctrica principal por provincia</h2>
+    <p class="note">La distribuidora es la empresa dueña de los cables de tu zona; no se elige. Cada provincia está coloreada por la que cubre la mayor parte. En muchas conviven varias (pasa el ratón para verlas) y hay cooperativas y distribuidoras locales pequeñas. La tuya exacta viene en la factura.</p>
+    <div class="legend" id="lgMapa"></div>
+    <div id="boxMapa"></div>
+    <details><summary>Ver tabla</summary><table id="tbMapa"></table></details>
+    <p class="src">Reparto aproximado elaborado a partir de <a href="https://selectra.es/energia/distribuidoras" target="_blank" rel="noopener">Selectra</a>, <a href="https://www.papernest.es/info/distribuidoras-luz-gas/" target="_blank" rel="noopener">Papernest</a>, <a href="https://roams.es/energia/luz/distribucion-electrica/" target="_blank" rel="noopener">Roams</a> y <a href="https://tarifaluzhora.es/distribuidoras" target="_blank" rel="noopener">TarifaLuzHora</a>. Registro oficial: <a href="https://energia.serviciosmin.gob.es/Gecos/DatosPublicos/ConsultaRegistro" target="_blank" rel="noopener">Ministerio (Gecos)</a>. Límites provinciales: <a href="https://github.com/codeforgermany/click_that_hood" target="_blank" rel="noopener">click_that_hood</a>.</p>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(function(){
+const NS = 'http://www.w3.org/2000/svg';
+let D = null, diaSel = null;
+const es = (n, d=0) => n == null || isNaN(n) ? '—' : n.toLocaleString('es-ES', {minimumFractionDigits:d, maximumFractionDigits:d});
+const el = (tag, attrs={}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const txt = (p, x, y, s, a={}) => { const t = el('text', {x, y, ...a}, p); t.textContent = s; return t; };
+const $ = id => document.getElementById(id);
+const tip = $('tip');
+function showTip(e, html){ tip.innerHTML = html; tip.style.display = 'block'; const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = e.clientX + 14, y = e.clientY + 14; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+const hideTip = () => tip.style.display = 'none';
+const row = (c, n, v) => `<div class="row"><span>${c ? `<i style="background:${c}"></i>` : ''}${n}</span><b>${v}</b></div>`;
+const hh = h => `${String(h).padStart(2,'0')}-${String(h+1).padStart(2,'0')}h`;
+function nice(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]) if (m*p >= v - 1e-12) return m*p; return 10*p; }
+function ticksFor(max){ return [4,5,6,3,2].find(t => { const s = max/t, p = Math.pow(10, Math.floor(Math.log10(s))); return [1,2,2.5,5].some(m => Math.abs(s/p - m) < 1e-9); }) || 4; }
+function barV(x, y, w, h){ const r = Math.min(4, w/2, Math.abs(h)); return `M${x},${y+h} V${y+r} Q${x},${y} ${x+r},${y} H${x+w-r} Q${x+w},${y} ${x+w},${y+r} V${y+h} Z`; }
+function barDown(x, y, w, h){ const r = Math.min(4, w/2, h); return `M${x},${y} V${y+h-r} Q${x},${y+h} ${x+r},${y+h} H${x+w-r} Q${x+w},${y+h} ${x+w},${y+h-r} V${y} Z`; }
+function barH(x, y, w, h){ const r = Math.min(4, h/2, w); return `M${x},${y} H${x+w-r} Q${x+w},${y} ${x+w},${y+r} V${y+h-r} Q${x+w},${y+h} ${x+w-r},${y+h} H${x} Z`; }
+function table(id, head, rows){ $(id).innerHTML = '<thead><tr>' + head.map((h,i) => `<th class="${i?'n':''}">${h}</th>`).join('') + '</tr></thead><tbody>' +
+  rows.map(r => '<tr>' + r.map((c,i) => `<td class="${i?'n':''}">${c}</td>`).join('') + '</tr>').join('') + '</tbody>'; }
+function newSvg(box, h, label){ const b = $(box); b.innerHTML = ''; const s = el('svg', {class:'chart', viewBox:`0 0 960 ${h}`, role:'img', 'aria-label':label}); b.appendChild(s); return s; }
+function empty(box, msg){ $(box).innerHTML = `<div class="empty">${msg}</div>`; }
+const fechaLarga = f => new Date(f + 'T12:00').toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long'});
+// Colores por tecnología: cada familia comparte tono (azules agua, amarillos sol, verdes biomasa,
+// rosas cogeneración, rojos fósiles) y se distingue por la claridad; la leyenda y el tooltip dan el nombre.
+const TEC_COL = {
+  'Eólica':'#00a888', 'Hidráulica':'#338ced', 'Turbinación bombeo':'#84b9f3', 'Hidroeólica':'#1757ac',
+  'Solar fotovoltaica':'#d28e05', 'Solar térmica':'#f2c04f',
+  'Biocombustibles':'#0aac23', 'Residuos renovables':'#6fd27c', 'Otras renovables':'#0a7a1c',
+  'Nuclear':'#9887ef', 'Ciclo combinado':'#e76624',
+  'Cogeneración':'#e24d8b', 'Cogeneración y residuos':'#e24d8b', 'Residuos no renovables':'#f08bb5',
+  'Carbón':'#eb6263', 'Turbina de vapor':'#b84445', 'Motor combustión interna':'#f39a9a', 'Turbina de gas':'#8f2a2a', 'Fuel + Gas':'#d9a0a0',
+  'Baterías':'#9c9c9c',
+};
+const COL = g => TEC_COL[g] || '#777';
+const RENOV = new Set(['Eólica','Hidráulica','Turbinación bombeo','Hidroeólica','Solar fotovoltaica','Solar térmica','Biocombustibles','Residuos renovables','Otras renovables']);
+
+// ---------- supuestos de coste ----------
+// fijo: €/MWh de operación (o explotación + impuestos en la nuclear). comb: centrales térmicas con combustible.
+const MODELO = {
+  'Eólica':{fijo:18}, 'Hidráulica':{fijo:12}, 'Hidroeólica':{fijo:20}, 'Solar fotovoltaica':{fijo:10}, 'Solar térmica':{fijo:35},
+  'Biocombustibles':{fijo:90}, 'Otras renovables':{fijo:60}, 'Residuos renovables':{fijo:40}, 'Residuos no renovables':{fijo:40},
+  'Nuclear':{fijo:66.9},
+  'Ciclo combinado':{comb:'gas', ef:55, om:3}, 'Cogeneración':{comb:'gas', ef:60, om:5},
+  'Carbón':{comb:'carbon', ef:37, om:5}, 'Turbina de vapor':{comb:'fuel', ef:35, om:6}, 'Fuel + Gas':{comb:'fuel', ef:35, om:6},
+  'Motor combustión interna':{comb:'fuel', ef:42, om:8}, 'Turbina de gas':{comb:'gasoleo', ef:30, om:6},
+};
+const COMB = { gas:{nombre:'Gas natural', fe:0.202}, carbon:{nombre:'Carbón', fe:0.341, precio:13}, fuel:{nombre:'Fuelóleo (islas)', fe:0.279, precio:50}, gasoleo:{nombre:'Gasóleo (islas)', fe:0.267, precio:65} };
+const SUP0 = {};
+for (const [t,m] of Object.entries(MODELO)){ if ('fijo' in m) SUP0['fijo|'+t] = m.fijo; else { SUP0['ef|'+t] = m.ef; SUP0['om|'+t] = m.om; } }
+for (const [c,v] of Object.entries(COMB)) if (v.precio != null) SUP0['precio|'+c] = v.precio;
+function supLabel(k){ const [tipo, n] = k.split('|');
+  return tipo === 'fijo' ? `${n}: ${n === 'Nuclear' ? 'explotación + impuestos' : n.startsWith('Bio') || n.startsWith('Otras') ? 'combustible + operación' : 'operación'} (€/MWh)`
+    : tipo === 'ef' ? `${n}: eficiencia (%)` : tipo === 'om' ? `${n}: mantenimiento (€/MWh)` : `${COMB[n].nombre}: precio (€/MWh térmico)`; }
+let SUP = Object.assign({}, SUP0, JSON.parse(localStorage.getItem('luzSup2') || '{}'));
+function buildSup(){
+  $('sup').innerHTML = Object.keys(SUP0).map(k => `<label>${supLabel(k)}<input class="inline-input" data-k="${k}" type="number" step="0.1" value="${SUP[k]}"></label>`).join('');
+  $('sup').querySelectorAll('input').forEach(i => i.addEventListener('input', () => { SUP[i.dataset.k] = +i.value; localStorage.setItem('luzSup2', JSON.stringify(SUP)); render(); }));
+}
+$('supReset').onclick = () => { SUP = {...SUP0}; localStorage.removeItem('luzSup2'); buildSup(); render(); };
+
+function costeTec(t, dia){
+  const m = MODELO[t]; if (!m) return null;
+  if ('fijo' in m){ const v = SUP['fijo|'+t]; return {[t === 'Nuclear' ? 'Explotación e impuestos' : 'Operación']: v, total: v}; }
+  const precio = m.comb === 'gas' ? dia.gas?.precio : SUP['precio|'+m.comb]; if (precio == null) return null;
+  const e = SUP['ef|'+t]/100, co2 = dia.co2?.precio ?? 0;
+  const o = {Combustible: precio/e, 'CO₂': COMB[m.comb].fe/e*co2, Mantenimiento: SUP['om|'+t]};
+  o.total = o.Combustible + o['CO₂'] + o.Mantenimiento; return o;
+}
+function tecnologiasCoste(dia){ // las del día; para mañana, las de los otros días
+  const lista = dia.mix ? dia.mix.map(x => x.tecnologia) : [...new Set(D.dias.flatMap(d => (d.mix || []).map(x => x.tecnologia)))];
+  return lista.length ? lista : Object.keys(MODELO);
+}
+
+// ---------- render ----------
+function render(){
+  const dia = D.dias.find(d => d.clave === diaSel);
+  const ref = parseFloat($('ref').value) || 0;
+  const pv = dia.pvpc, spot = dia.spot;
+  const spotH = h => { if (!spot) return null; const q = spot.filter(s => +s.t.slice(0,2) === h); return q.length ? q.reduce((a,b)=>a+b.v,0)/q.length/1000 : null; };
+  const spotMed = spot ? spot.reduce((a,b)=>a+b.v,0)/spot.length : null;
+  const ahora = new Date(), esHoy = dia.clave === 'hoy', hAhora = esHoy ? ahora.getHours() : null;
+  const TECS = tecnologiasCoste(dia), C = {}; for (const t of TECS){ const c = costeTec(t, dia); if (c) C[t] = c; }
+  const E = dia.mix ? Object.fromEntries(dia.mix.map(x => [x.tecnologia, x.mwh])) : null;
+  const Etot = E ? Object.values(E).reduce((a,b)=>a+b,0) : 0;
+  let mixCoste = null;
+  if (E){ let n = 0, dd = 0; for (const t in E) if (C[t]){ n += E[t]*C[t].total; dd += E[t]; } mixCoste = dd ? n/dd : null; }
+
+  // tiles
+  const U = ' <small>€/kWh</small>';
+  const tiles = [];
+  if (pv){
+    const med = pv.reduce((a,b)=>a+b,0)/24, iMin = pv.indexOf(Math.min(...pv)), iMax = pv.indexOf(Math.max(...pv));
+    tiles.push(['Minorista medio (PVPC)', es(med,4) + U, 'fuente: ' + dia.pvpcFuente]);
+    if (esHoy) tiles.push(['Ahora (' + hh(hAhora) + ')', es(pv[hAhora],4) + U, '']);
+    tiles.push(['Hora más barata', hh(iMin), es(pv[iMin],4) + ' €/kWh'], ['Hora más cara', hh(iMax), es(pv[iMax],4) + ' €/kWh']);
+    tiles.push([`Horas por debajo de ${es(ref,2)}`, pv.filter(p => p < ref).length + ' <small>de 24</small>', '']);
+  }
+  if (spotMed != null) tiles.push(['Mayorista medio', es(spotMed/1000,4) + U, es(spotMed,1) + ' €/MWh']);
+  if (mixCoste != null) tiles.push(['Coste medio de producir', es(mixCoste,1) + ' <small>€/MWh</small>', 'según el mix del día (estimación)']);
+  if (E) tiles.push(['Renovable', es(dia.mix.filter(x => x.tipo === 'Renovable').reduce((s,x)=>s+x.mwh,0)/Etot*100,1) + ' <small>%</small>', es(Etot/1000,0) + ' GWh generados' + (esHoy ? ' hasta ahora' : '')]);
+  $('tiles').innerHTML = tiles.length ? tiles.map(([k,v,d]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('') : '<div class="empty">Sin datos de precios para este día.</div>';
+  $('frase').hidden = !dia.frase; if (dia.frase) $('frase').innerHTML = `«${dia.frase}» <span class="note">— TarifaLuzHora</span>`;
+
+  // 1. minorista vs mayorista
+  if (pv || spot){
+    const svg = newSvg('boxPrecio', 300, 'Precio minorista y mayorista por hora'), L = 56, R = 950, T = 20, B = 270, bw = (R-L)/24;
+    const sp = spot ? spot.map(s => { const [h,m] = s.t.split(':').map(Number); return {x: h + m/60 + 1/8, v: s.v/1000}; }) : [];
+    const ymax = nice(Math.max(...(pv||[0]), ...sp.map(s=>s.v)) * 1.08), Y = v => B - (B-T)*v/ymax, nt = ticksFor(ymax);
+    for (let i = 0; i <= nt; i++){ const v = ymax*i/nt; el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke: i ? 'var(--grid)' : 'var(--axis)'}, svg); txt(svg, L-6, Y(v)+4, es(v,2), {'text-anchor':'end'}); }
+    for (let h = 0; h < 24; h += 3) txt(svg, L + h*bw + bw/2, B+16, String(h).padStart(2,'0') + 'h', {'text-anchor':'middle'});
+    if (pv){
+      pv.forEach((p,h) => el('path', {d: barV(L + h*bw + bw*0.15, Y(p), bw*0.7, B - Y(p)), fill:'var(--s1)', opacity: esHoy && h !== hAhora ? .8 : 1}, svg));
+      const iMin = pv.indexOf(Math.min(...pv)), iMax = pv.indexOf(Math.max(...pv));
+      for (const i of [iMin, iMax]) txt(svg, L + i*bw + bw/2, Y(pv[i]) - 6, es(pv[i],3), {'text-anchor':'middle', class:'ink'});
+    }
+    if (sp.length) el('path', {d: sp.map((s,i) => (i?'L':'M') + (L + s.x*bw).toFixed(1) + ',' + Y(s.v).toFixed(1)).join(' '), fill:'none', stroke:'var(--s2)', 'stroke-width':2, 'stroke-linejoin':'round'}, svg);
+    if (esHoy){ const cx = L + (hAhora + ahora.getMinutes()/60)*bw; el('line', {x1:cx, x2:cx, y1:T-4, y2:B, stroke:'var(--text-secondary)', 'stroke-dasharray':'3 3'}, svg); txt(svg, cx, T-8, 'ahora', {'text-anchor':'middle', class:'ink'}); }
+    for (let h = 0; h < 24; h++){ const r = el('rect', {x: L + h*bw, y: T, width: bw, height: B-T, fill:'transparent'}, svg);
+      r.addEventListener('mousemove', e => showTip(e, `<b>${hh(h)}</b>` + row('var(--s1)', 'Minorista (PVPC)', es(pv?.[h],4) + ' €/kWh') + row('var(--s2)', 'Mayorista (media)', es(spotH(h),4) + ' €/kWh') + (pv && spotH(h) != null ? row('', 'Diferencia', es(pv[h]-spotH(h),4) + ' €/kWh') : '')));
+      r.addEventListener('mouseleave', hideTip); }
+    table('tbPrecio', ['Hora', 'Minorista PVPC (€/kWh)', 'Mayorista, media (€/kWh)', 'Diferencia (€/kWh)'],
+      Array.from({length:24}, (_,h) => [hh(h), es(pv?.[h],4), es(spotH(h),4), pv && spotH(h) != null ? es(pv[h]-spotH(h),4) : '—']));
+  } else empty('boxPrecio', 'Los precios de este día aún no están publicados. El mayorista sale hacia las 13:00 y el PVPC hacia las 20:15 del día anterior.');
+  $('srcPrecio').innerHTML = 'Fuentes: ' + (dia.pvpcFuente === 'TarifaLuzHora' ? '<a href="https://tarifaluzhora.es/" target="_blank" rel="noopener">TarifaLuzHora</a> (PVPC)' : 'REE (PVPC)') +
+    ' y REE, <a href="https://www.ree.es/es/datos/mercados/precios-mercados-tiempo-real" target="_blank" rel="noopener">precios de mercados en tiempo real</a> (mayorista).';
+
+  // 2. diferencia frente a la referencia
+  if (pv){
+    const dif = pv.map(p => p - ref);
+    const svg = newSvg('boxDif', 280, 'Diferencia de cada hora frente a la referencia'), L = 64, R = 950, T = 16, B = 250, bw = (R-L)/24;
+    const m = nice(Math.max(...dif.map(Math.abs)) * 1.1), Y = v => T + (B-T)*(m - v)/(2*m);
+    const nt = [3,2,4].find(t => { const s = m/t, p = Math.pow(10, Math.floor(Math.log10(s))); return [1,2,2.5,5].some(k => Math.abs(s/p - k) < 1e-9); }) || 2;
+    for (let i = -nt; i <= nt; i++){ const v = m*i/nt; el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke: i ? 'var(--grid)' : 'var(--axis)', 'stroke-width': i ? 1 : 1.5}, svg); txt(svg, L-6, Y(v)+4, (v > 0 ? '+' : '') + es(v,2), {'text-anchor':'end'}); }
+    for (let h = 0; h < 24; h += 3) txt(svg, L + h*bw + bw/2, B+16, String(h).padStart(2,'0') + 'h', {'text-anchor':'middle'});
+    dif.forEach((d,h) => {
+      const x = L + h*bw + bw*0.15, w = bw*0.7, y0 = Y(0);
+      if (d >= 0) el('path', {d: barV(x, Y(d), w, y0 - Y(d)), fill:'var(--pos)'}, svg);
+      else el('path', {d: barDown(x, y0, w, Y(d) - y0), fill:'var(--neg)'}, svg);
+      txt(svg, x + w/2, d >= 0 ? Y(d) - 5 : Y(d) + 13, (d > 0 ? '+' : '') + es(d,3), {'text-anchor':'middle', class:'ink', 'font-size':10});
+      const r = el('rect', {x: L + h*bw, y: T, width: bw, height: B-T, fill:'transparent'}, svg);
+      r.addEventListener('mousemove', e => showTip(e, `<b>${hh(h)}</b>` + row('', 'Precio', es(pv[h],4) + ' €/kWh') + row('', 'Referencia', es(ref,4) + ' €/kWh') + row(d < 0 ? 'var(--neg)' : 'var(--pos)', d < 0 ? 'Más barata en' : 'Más cara en', es(Math.abs(d),4) + ' €/kWh')));
+      r.addEventListener('mouseleave', hideTip);
+    });
+    table('tbDif', ['Hora', 'Precio (€/kWh)', `Diferencia con ${es(ref,2)} (€/kWh)`, 'Con 1 kWh ahorras (+) o pagas de más (−)'],
+      pv.map((p,h) => [hh(h), es(p,4), (dif[h] > 0 ? '+' : '') + es(dif[h],4), (dif[h] < 0 ? '+' : '−') + es(Math.abs(dif[h]),4) + ' €']));
+  } else empty('boxDif', 'Sin precio minorista para este día todavía.');
+
+  // 3. generación
+  const SER = (D.tecCurva || []).filter(k => dia.curva ? dia.curva.some(f => f[k] > 0) : D.dias.some(d => d.curva?.some(f => f[k] > 0)));
+  $('lgGen').innerHTML = SER.map(g => `<span><i style="background:${COL(g)}"></i>${g}</span>`).join('') + '<span><i class="line" style="background:var(--text-primary)"></i>Demanda</span>';
+  if (dia.curva){
+    const raw = dia.curva, pts = [];
+    for (let i = 0; i < raw.length; i += 3){ const g = raw.slice(i, i+3), o = {t: g[0].t, dem: g.reduce((s,x)=>s+x.dem,0)/g.length};
+      const [h,mi] = g[0].t.split(':').map(Number); o.x = h*60 + mi; for (const k of SER) o[k] = g.reduce((s,x)=>s+x[k],0)/g.length; pts.push(o); }
+    const svg = newSvg('boxGen', 320, 'Generación por tecnología'), L = 56, R = 950, T = 10, B = 290, X = m => L + (R-L)*m/1440;
+    const ymax = nice(Math.max(...pts.map(p => Math.max(p.dem, SER.reduce((s,k)=>s+p[k],0)))) * 1.03), Y = v => B - (B-T)*v/ymax, nt = ticksFor(ymax);
+    for (let i = 0; i <= nt; i++){ const v = ymax*i/nt; el('line', {x1:L, x2:R, y1:Y(v), y2:Y(v), stroke: i ? 'var(--grid)' : 'var(--axis)'}, svg); txt(svg, L-6, Y(v)+4, es(v/1000,0) + ' GW', {'text-anchor':'end'}); }
+    for (let h = 0; h <= 24; h += 3) txt(svg, X(h*60), B+16, String(h).padStart(2,'0') + 'h', {'text-anchor':'middle'});
+    const base = pts.map(() => 0);
+    for (const k of SER){
+      const top = pts.map((p,i) => base[i] + p[k]);
+      el('path', {d: 'M' + pts.map((p,i) => X(p.x).toFixed(1) + ',' + Y(top[i]).toFixed(1)).join(' L') + ' L' + pts.map((p,i) => [p,i]).reverse().map(([p,i]) => X(p.x).toFixed(1) + ',' + Y(base[i]).toFixed(1)).join(' L') + 'Z',
+        fill: COL(k), stroke:'var(--surface-1)', 'stroke-width':1, 'stroke-linejoin':'round'}, svg);
+      top.forEach((v,i) => base[i] = v);
+    }
+    el('path', {d: 'M' + pts.map(p => X(p.x).toFixed(1) + ',' + Y(p.dem).toFixed(1)).join(' L'), fill:'none', stroke:'var(--text-primary)', 'stroke-width':2, 'stroke-dasharray':'5 4'}, svg);
+    const cross = el('line', {y1:T, y2:B, stroke:'var(--text-secondary)', visibility:'hidden'}, svg);
+    const hit = el('rect', {x:L, y:T, width:R-L, height:B-T, fill:'transparent'}, svg);
+    hit.addEventListener('mousemove', e => {
+      const r = svg.getBoundingClientRect(), m = ((e.clientX - r.left) * 960 / r.width - L) / (R-L) * 1440;
+      let p = pts[0]; for (const q of pts) if (Math.abs(q.x - m) < Math.abs(p.x - m)) p = q;
+      cross.setAttribute('x1', X(p.x)); cross.setAttribute('x2', X(p.x)); cross.setAttribute('visibility', 'visible');
+      showTip(e, `<b>${p.t}</b>` + SER.slice().reverse().map(k => row(COL(k), k, es(p[k],0) + ' MW')).join('') + row('', 'Demanda', es(p.dem,0) + ' MW'));
+    });
+    hit.addEventListener('mouseleave', () => { hideTip(); cross.setAttribute('visibility', 'hidden'); });
+    table('tbGen', ['Hora', ...SER.map(g => g + ' (MW)'), 'Demanda (MW)'], pts.filter(p => p.x % 60 === 0).map(p => [p.t, ...SER.map(k => es(p[k],0)), es(p.dem,0)]));
+  } else { empty('boxGen', 'REE no publica la generación de mañana por tecnología: solo se conoce cuando ocurre.'); $('tbGen').innerHTML = ''; }
+
+  // 4. coste por tecnología
+  {
+    const items = Object.keys(C).map(g => ({g, ...C[g]})).sort((a,b) => b.total - a.total);
+    const rh = 28, T = 26, H = T + items.length*rh, L = 190, R = 840;
+    const svg = newSvg('boxCoste', H + 30, 'Coste de producción por tecnología');
+    const xmax = nice(Math.max(...items.map(x=>x.total), spotMed || 0) * 1.05), X = v => L + (R-L)*v/xmax, nt = ticksFor(xmax);
+    for (let i = 0; i <= nt; i++){ const v = xmax*i/nt; el('line', {x1:X(v), x2:X(v), y1:T, y2:H, stroke: i ? 'var(--grid)' : 'var(--axis)'}, svg); txt(svg, X(v), H+16, es(v,0), {'text-anchor':'middle'}); }
+    txt(svg, R+14, H+16, '€/MWh');
+    items.forEach((x,i) => {
+      const y = T + i*rh;
+      txt(svg, L-10, y+rh/2+4, x.g, {'text-anchor':'end', class:'ink'});
+      el('path', {d: barH(L, y+7, Math.max(1, X(x.total)-L), rh-14), fill: COL(x.g)}, svg);
+      const share = E ? (E[x.g] || 0)/Etot*100 : null;
+      txt(svg, X(x.total)+8, y+rh/2+4, es(x.total,1) + (share != null ? `  ·  ${es(share,1)} % del día` : ''));
+      const r = el('rect', {x:0, y, width:960, height:rh, fill:'transparent'}, svg);
+      r.addEventListener('mousemove', e => showTip(e, `<b>${x.g}</b>` + Object.entries(x).filter(([k]) => !['g','total'].includes(k)).map(([k,v]) => row('', k, es(v,1) + ' €/MWh')).join('') + row('', 'Total', es(x.total,1) + ' €/MWh')));
+      r.addEventListener('mouseleave', hideTip);
+    });
+    if (spotMed != null){ el('line', {x1:X(spotMed), x2:X(spotMed), y1:T-6, y2:H, stroke:'var(--text-primary)', 'stroke-dasharray':'4 3'}, svg);
+      txt(svg, X(spotMed), T-10, `precio mayorista medio: ${es(spotMed,1)} €/MWh`, {'text-anchor':'middle', class:'ink'}); }
+    const gasTxt = dia.gas ? `${es(dia.gas.precio,2)} €/MWh (${dia.gas.producto}${dia.gas.aproximado ? ', del ' + dia.gas.fecha.split('-').reverse().join('/') + ': no hay dato de ese día' : ''})` : 'sin dato';
+    const co2Txt = dia.co2 ? `${es(dia.co2.precio,2)} €/t (cierre del ${dia.co2.fecha.split('-').reverse().join('/')})` : 'sin dato';
+    $('boxCoste').insertAdjacentHTML('beforeend', `<p class="note">Gas usado: ${gasTxt}. CO₂: ${co2Txt}.` + (mixCoste != null ? ` Con el mix de este día, producir costó de media unos <b>${es(mixCoste,1)} €/MWh</b>, frente a un precio mayorista medio de ${es(spotMed,1)} €/MWh.` : '') + '</p>');
+    table('tbCoste', ['Tecnología', 'Desglose', 'Total (€/MWh)'], items.map(x => [x.g, Object.entries(x).filter(([k]) => !['g','total'].includes(k)).map(([k,v]) => `${k} ${es(v,1)}`).join(' · '), es(x.total,1)]));
+    $('tbCoste').querySelectorAll('td:nth-child(2)').forEach(c => c.classList.remove('n'));
+  }
+}
+
+// ---------- mapa de distribuidoras ----------
+// [principal, otras que también operan en la provincia]. Colores: solo las tres grandes llevan tono;
+// el resto va en gris con su nombre escrito en el mapa.
+const DIST = {
+  '01':['i-DE'], '02':['i-DE'], '03':['i-DE'], '04':['e-distribución'], '05':['i-DE'], '06':['i-DE','e-distribución'],
+  '07':['e-distribución'], '08':['e-distribución'], '09':['i-DE','Viesgo'], '10':['i-DE'], '11':['e-distribución'],
+  '12':['i-DE'], '13':['i-DE','UFD'], '14':['e-distribución'], '15':['UFD'], '16':['i-DE','UFD'], '17':['e-distribución'],
+  '18':['e-distribución'], '19':['i-DE','UFD'], '20':['i-DE'], '21':['e-distribución'], '22':['e-distribución'],
+  '23':['e-distribución'], '24':['i-DE','UFD','Viesgo'], '25':['e-distribución'], '26':['i-DE'], '27':['UFD','Viesgo'],
+  '28':['i-DE','UFD'], '29':['e-distribución'], '30':['i-DE'], '31':['i-DE'], '32':['UFD'], '33':['E-REDES','Viesgo'],
+  '34':['i-DE','Viesgo'], '35':['e-distribución'], '36':['UFD'], '37':['i-DE'], '38':['e-distribución'], '39':['Viesgo'],
+  '40':['i-DE','UFD'], '41':['e-distribución'], '42':['i-DE'], '43':['e-distribución'], '44':['e-distribución'],
+  '45':['i-DE','UFD'], '46':['i-DE'], '47':['i-DE'], '48':['i-DE'], '49':['i-DE','UFD'], '50':['e-distribución'],
+  '51':['Distribuidora local de Ceuta'], '52':['Distribuidora local de Melilla'],
+};
+const DIST_INFO = {
+  'i-DE':{col:'var(--s1)', grupo:'Iberdrola'}, 'e-distribución':{col:'var(--s2)', grupo:'Endesa'}, 'UFD':{col:'var(--s3)', grupo:'Naturgy'},
+  'E-REDES':{col:'#5a5a5a', grupo:'E-REDES (antes EDP / HC)', corto:'E-REDES'}, 'Viesgo':{col:'#5a5a5a', grupo:'Viesgo', corto:'Viesgo'},
+};
+const distCol = n => DIST_INFO[n]?.col || '#5a5a5a';
+let MAPA = null;
+async function pintarMapa(){
+  if (!MAPA){ try { MAPA = await (await fetch('provincias.json')).json(); } catch { empty('boxMapa', 'No se pudo cargar el mapa.'); return; } }
+  $('lgMapa').innerHTML = ['i-DE','e-distribución','UFD'].map(n => `<span><i style="background:${distCol(n)}"></i>${n} (${DIST_INFO[n].grupo})</span>`).join('') +
+    `<span><i style="background:#5a5a5a"></i>Otras (nombre en el mapa)</span>`;
+  const b = $('boxMapa'); b.innerHTML = '';
+  const svg = el('svg', {class:'chart', viewBox:`0 0 ${MAPA.ancho} ${MAPA.alto}`, role:'img', 'aria-label':'Mapa de España por distribuidora eléctrica principal'}); b.appendChild(svg);
+  const [cx0, cy0, cx1, cy1] = MAPA.canarias;
+  el('rect', {x:cx0-14, y:cy0-14, width:cx1-cx0+28, height:cy1-cy0+28, rx:8, fill:'none', stroke:'var(--axis)', 'stroke-dasharray':'4 4'}, svg);
+  txt(svg, cx0-6, cy0-20, 'Canarias');
+  for (const p of MAPA.provincias){
+    const d = DIST[p.cod] || ['—'], principal = d[0];
+    const path = el('path', {d:p.d, fill:distCol(principal), stroke:'var(--surface-1)', 'stroke-width':1.5, 'stroke-linejoin':'round'}, svg);
+    path.addEventListener('mousemove', e => { path.setAttribute('stroke', 'var(--text-primary)'); svg.appendChild(path); showTip(e, `<b>${p.nombre}</b>` + row(distCol(principal), 'Principal', principal) + (d.length > 1 ? row('', 'También', d.slice(1).join(', ')) : '')); });
+    path.addEventListener('mouseleave', () => { path.setAttribute('stroke', 'var(--surface-1)'); hideTip(); });
+  }
+  for (const p of MAPA.provincias){
+    const principal = (DIST[p.cod] || [''])[0];
+    if (!['i-DE','e-distribución','UFD'].includes(principal)){
+      const corto = DIST_INFO[principal]?.corto || (p.cod === '51' ? 'Ceuta (local)' : p.cod === '52' ? 'Melilla (local)' : principal);
+      const t = txt(svg, p.lab[0], p.lab[1] + 4, corto, {'text-anchor': p.cod === '51' || p.cod === '52' ? 'start' : 'middle', class:'ink', 'font-size':14, 'font-weight':600, 'pointer-events':'none'});
+      if (p.cod === '51' || p.cod === '52') t.setAttribute('x', p.lab[0] + 10);
+    }
+  }
+  table('tbMapa', ['Provincia', 'Distribuidora principal', 'También operan'], MAPA.provincias.slice().sort((a,b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map(p => { const d = DIST[p.cod] || ['—']; return [p.nombre, d[0], d.slice(1).join(', ') || '—']; }));
+  $('tbMapa').querySelectorAll('td, th').forEach(c => c.classList.remove('n'));
+}
+
+// ---------- carga ----------
+function pintarTabs(){
+  const nombres = {ayer:'Ayer', hoy:'Hoy', manana:'Mañana'};
+  $('tabs').innerHTML = '';
+  for (const d of D.dias){
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `${nombres[d.clave]} <small style="font-weight:400">· ${fechaLarga(d.fecha)}</small>`;
+    b.disabled = !d.pvpc && !d.spot && !d.curva;
+    b.setAttribute('aria-pressed', d.clave === diaSel);
+    b.onclick = () => { diaSel = d.clave; pintarTabs(); render(); };
+    $('tabs').appendChild(b);
+  }
+}
+// En tu ordenador (actualizar.cmd) los datos los da servidor.js; en GitHub Pages, el datos.json del repositorio
+const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
+async function cargar(refrescar){
+  const btn = $('refrescar');
+  if (location.protocol === 'file:'){ $('meta').innerHTML = '<span class="warn">Abre la web con <b>actualizar.cmd</b>: así funcionan los datos y el botón de refrescar.</span>'; btn.disabled = true; return; }
+  btn.disabled = true; btn.textContent = 'Descargando…';
+  try {
+    const r = await fetch(LOCAL ? '/datos' + (refrescar ? '?refrescar=1' : '') : 'datos.json?t=' + Date.now(), {cache:'no-store'});
+    const j = await r.json(); if (j.error) throw new Error(j.error);
+    D = j;
+    if (!diaSel || !D.dias.some(d => d.clave === diaSel)) diaSel = 'hoy';
+    $('meta').innerHTML = 'Datos descargados el ' + new Date(D.generado).toLocaleString('es-ES', {dateStyle:'long', timeStyle:'short'}) + '.' +
+      (LOCAL ? '' : ' Se actualizan solos cada hora. <a href="https://github.com/streamcat-rep/RedESP/actions/workflows/actualizar.yml" target="_blank" rel="noopener">Forzar una descarga ahora</a> (pulsa «Run workflow»; tarda 1-2 min).');
+    $('errores').textContent = D.errores?.length ? 'Avisos: ' + D.errores.join(' · ') : '';
+    pintarTabs(); render(); pintarMapa();
+  } catch (e) { $('meta').innerHTML = `<span class="warn">No se pudieron cargar los datos: ${e.message}</span>`; }
+  btn.disabled = false; btn.textContent = '↻ Refrescar datos';
+}
+$('refrescar').onclick = () => cargar(true);
+$('ref').addEventListener('input', () => D && render());
+buildSup();
+cargar(false);
+})();
+</script>
+</body>
+</html>
