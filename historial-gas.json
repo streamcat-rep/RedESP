@@ -28,15 +28,19 @@
   "producto": "intradiario"
  },
  "2026-12-25": {
-  "precio": 65.92,
-  "producto": "diario"
+  "precio": 62.91,
+  "producto": "intradiario"
  },
  "2026-12-26": {
-  "precio": 65.33,
+  "precio": 63.88,
   "producto": "diario"
  },
  "2026-12-27": {
-  "precio": 65.03,
+  "precio": 62.99,
+  "producto": "diario"
+ },
+ "2026-12-28": {
+  "precio": 63.87,
   "producto": "diario"
  }
 }
