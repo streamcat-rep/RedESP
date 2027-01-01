@@ -66,5 +66,9 @@
  "2027-01-03": {
   "precio": 67.55,
   "producto": "diario"
+ },
+ "2027-12-31": {
+  "precio": 66.44,
+  "producto": "intradiario"
  }
 }
